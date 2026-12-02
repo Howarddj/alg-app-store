@@ -323,7 +323,14 @@ void UpdatesWidget::onUpdateSingle(const QString& packageName) {
         QMessageBox::Yes | QMessageBox::No);
     
     if (reply == QMessageBox::Yes) {
-        PackageManager::instance().updatePackage(packageName);
+        QString repository;
+        for (const auto& update : m_updates) {
+            if (update.name == packageName) {
+                repository = update.repository;
+                break;
+            }
+        }
+        PackageManager::instance().updatePackage(packageName, repository);
     }
 }
 

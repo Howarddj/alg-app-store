@@ -61,28 +61,40 @@ QString PackageManager::getHelperName() const {
     }
 }
 
+namespace {
+// Options that let yay run without a terminal. yay (and makepkg) must run as the
+// normal user; it calls pkexec itself only for the steps that need root.
+QStringList yayArgs(const QStringList& args) {
+    return args + QStringList{
+        "--noconfirm",
+        "--sudo", "pkexec",
+        "--answerclean", "None",
+        "--answerdiff", "None",
+        "--answeredit", "None",
+        "--removemake",
+    };
+}
+} // namespace
+
 void PackageManager::installPackage(const QString& packageName, const QString& repository) {
     std::lock_guard<std::mutex> lock(m_mutex);
     
     Logger::info(QString("Installing package: %1 from %2").arg(packageName, repository.isEmpty() ? "default" : repository));
     emit operationStarted(QString("Installing %1...").arg(packageName));
     
-    // Determine if this is an AUR package (not from official repos or chaotic-aur)
-    QString repoLower = repository.toLower();
-    bool isAUR = repoLower == "aur";
-    QString helper = getHelperName();
-    
-    QString command;
-    if (isAUR && (m_helper == Helper::Yay)) {
-        // AUR packages - use pkexec to get userpassword before hand
-        // Paru has a problem here, so default to yay
-        command = QString("pkexec %1 -S %2 --noconfirm").arg(helper, packageName);
+    const bool isAUR = repository.compare("aur", Qt::CaseInsensitive) == 0;
+    if (isAUR) {
+        if (m_helper != Helper::Yay) {
+            emit operationError("Installing AUR packages needs yay. Install it with: sudo pacman -S yay");
+            emit operationCompleted(false, "yay is not installed");
+            return;
+        }
+        // AUR: build as the normal user (makepkg refuses to run as root)
+        executeCommand("yay", yayArgs({"-S", "--aur", packageName}));
     } else {
-        // Official repos and chaotic-aur need root access and use pacman
-        command = QString("pkexec pacman -S %1 --noconfirm").arg(packageName);
+        // Official repos and chaotic-aur: pacman as root. --needed avoids reinstalling.
+        executeCommand("pkexec", {"pacman", "-S", "--needed", "--noconfirm", packageName});
     }
-    
-    executeCommand("sh", QStringList() << "-c" << command);
 }
 
 void PackageManager::uninstallPackage(const QString& packageName, const QString& repository) {
@@ -91,10 +103,10 @@ void PackageManager::uninstallPackage(const QString& packageName, const QString&
     Logger::info(QString("Uninstalling package: %1 from %2").arg(packageName, repository.isEmpty() ? "default" : repository));
     emit operationStarted(QString("Uninstalling %1...").arg(packageName));
     
-    // Uninstall always needs root (even for AUR packages, they're in the system db once installed)
-    QString command = QString("pkexec pacman -Rdd %1 --noconfirm").arg(packageName);
-    
-    executeCommand("sh", QStringList() << "-c" << command);
+    // -Rns removes the package with the dependencies nothing else needs. Unlike the old
+    // -Rdd it refuses to remove a package other installed packages still depend on,
+    // instead of leaving them broken.
+    executeCommand("pkexec", {"pacman", "-Rns", "--noconfirm", packageName});
 }
 
 void PackageManager::updatePackage(const QString& packageName, const QString& repository) {
@@ -103,21 +115,12 @@ void PackageManager::updatePackage(const QString& packageName, const QString& re
     Logger::info(QString("Updating package: %1 from %2").arg(packageName, repository.isEmpty() ? "default" : repository));
     emit operationStarted(QString("Updating %1...").arg(packageName));
     
-    // Determine if this is an AUR package (not from official repos or chaotic-aur)
-    QString repoLower = repository.toLower();
-    bool isAUR = repoLower == "aur";
-    QString helper = getHelperName();
-    
-    QString command;
-    if (isAUR && (m_helper == Helper::Yay)) {
-        // AUR packages - run helper as regular user (no pkexec)
-        command = QString("%1 -S %2 --noconfirm").arg(helper, packageName);
+    const bool isAUR = repository.compare("aur", Qt::CaseInsensitive) == 0;
+    if (isAUR && m_helper == Helper::Yay) {
+        executeCommand("yay", yayArgs({"-S", "--aur", packageName}));
     } else {
-        // Official repos and chaotic-aur need root access and use pacman
-        command = QString("pkexec pacman -S %1 --noconfirm").arg(packageName);
+        executeCommand("pkexec", {"pacman", "-S", "--noconfirm", packageName});
     }
-    
-    executeCommand("sh", QStringList() << "-c" << command);
 }
 
 void PackageManager::updateAllPackages() {
@@ -126,10 +129,12 @@ void PackageManager::updateAllPackages() {
     Logger::info("Updating all packages");
     emit operationStarted("Updating all packages...");
     
-    QString command = QString("pkexec %1 -Syu --noconfirm")
-                        .arg(getHelperName());
-    
-    executeCommand("sh", QStringList() << "-c" << command);
+    if (m_helper == Helper::Yay) {
+        // Repo packages and AUR packages in one go; yay asks pkexec for root itself
+        executeCommand("yay", yayArgs({"-Syu"}));
+    } else {
+        executeCommand("pkexec", {"pacman", "-Syu", "--noconfirm"});
+    }
 }
 
 void PackageManager::executeCommand(const QString& command, const QStringList& args) {

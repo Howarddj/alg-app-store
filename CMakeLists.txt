@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(alg-app-store VERSION 0.2.30 LANGUAGES CXX)
+project(alg-app-store VERSION 0.3.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -82,11 +82,15 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
     Qt6::Widgets
     Qt6::Network
     Qt6::Concurrent
-    ${ALPM_LIBRARIES}
+    ${ALPM_LINK_LIBRARIES}
 )
 
 # Link directories
 link_directories(${ALPM_LIBRARY_DIRS})
+
+target_compile_definitions(${PROJECT_NAME} PRIVATE
+    ALG_APP_STORE_VERSION="${PROJECT_VERSION}"
+)
 
 # Compiler flags
 target_compile_options(${PROJECT_NAME} PRIVATE
@@ -100,7 +104,10 @@ install(TARGETS ${PROJECT_NAME}
     RUNTIME DESTINATION bin
 )
 
-# Install desktop file
+# Install desktop file and the icon it points to
 install(FILES assets/alg-app-store.desktop
     DESTINATION share/applications
+)
+install(FILES assets/alg-app-store.png
+    DESTINATION share/pixmaps
 )

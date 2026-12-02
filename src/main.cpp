@@ -8,7 +8,8 @@ int main(int argc, char *argv[]) {
     
     // Set application metadata
     app.setApplicationName("ALG App Store");
-    app.setApplicationVersion("2.0.0");
+    app.setDesktopFileName("alg-app-store");
+    app.setApplicationVersion(ALG_APP_STORE_VERSION);
     app.setOrganizationName("Arch Linux GUI");
     
     // Set application style

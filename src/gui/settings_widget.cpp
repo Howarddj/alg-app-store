@@ -8,6 +8,13 @@
 #include <QFile>
 #include <QTextStream>
 #include <QProcess>
+
+// QCheckBox::stateChanged was deprecated in Qt 6.7 in favour of checkStateChanged
+#if QT_VERSION >= QT_VERSION_CHECK(6, 7, 0)
+#define ALG_CHECKBOX_STATE_SIGNAL &QCheckBox::checkStateChanged
+#else
+#define ALG_CHECKBOX_STATE_SIGNAL &QCheckBox::stateChanged
+#endif
 #include <QScrollArea>
 #include <QStyle>
 #include <QWidget>
@@ -107,7 +114,7 @@ void SettingsWidget::createRepositorySettings() {
     m_multilibRepoCheckbox->setToolTip(
         "Enable multilib repository for 32-bit applications on 64-bit systems.\n"
         "This modifies /etc/pacman.conf and requires administrator privileges.");
-    connect(m_multilibRepoCheckbox, &QCheckBox::checkStateChanged, 
+    connect(m_multilibRepoCheckbox, ALG_CHECKBOX_STATE_SIGNAL, 
             this, &SettingsWidget::onSettingsChanged);
     repoLayout->addWidget(m_multilibRepoCheckbox);
     
@@ -117,7 +124,7 @@ void SettingsWidget::createRepositorySettings() {
         "Enable chaotic-aur repository for pre-built AUR packages.\n"
         "This modifies /etc/pacman.conf and requires administrator privileges.\n"
         "Note: chaotic-keyring and chaotic-mirrorlist must be installed first.");
-    connect(m_chaoticAurCheckbox, &QCheckBox::checkStateChanged, 
+    connect(m_chaoticAurCheckbox, ALG_CHECKBOX_STATE_SIGNAL, 
             this, &SettingsWidget::onSettingsChanged);
     repoLayout->addWidget(m_chaoticAurCheckbox);
     

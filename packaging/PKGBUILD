@@ -1,0 +1,33 @@
+# Builds the ALG App Store from the source tree this PKGBUILD sits in.
+#   cd packaging && makepkg -s
+# The ALG edition repos (alg-plasma, alg-gnome, alg-xfce) use this to put the
+# App Store from this fork on their ISOs.
+pkgname=alg-app-store
+pkgver=0.3.0
+pkgrel=1
+pkgdesc='Graphical App Store for ALG (pacman, Chaotic-AUR and AUR via yay)'
+arch=('x86_64')
+url='https://github.com/Howarddj/alg-app-store'
+license=('MIT')
+depends=('qt6-base' 'qt6-svg' 'pacman' 'polkit' 'glibc' 'gcc-libs')
+makedepends=('cmake' 'pkgconf')
+optdepends=('yay: install and update AUR packages')
+provides=('alg-app-store')
+conflicts=('alg-app-store-git')
+options=('!debug')
+
+pkgver() {
+    sed -n 's/^project(alg-app-store VERSION \([0-9.]*\).*/\1/p' "$startdir/../CMakeLists.txt"
+}
+
+build() {
+    cmake -S "$startdir/.." -B build \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_INSTALL_PREFIX=/usr
+    cmake --build build
+}
+
+package() {
+    DESTDIR="$pkgdir" cmake --install build
+    install -Dm644 "$startdir/../LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

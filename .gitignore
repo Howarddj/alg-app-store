@@ -50,3 +50,9 @@ Thumbs.db
 *~
 *.bak
 *.backup
+
+# makepkg
+packaging/src/
+packaging/pkg/
+packaging/build/
+*.pkg.tar.zst

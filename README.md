@@ -1,5 +1,19 @@
 # ALG App Store - Qt6/C++ Version
 
+> **This fork** (Howarddj/alg-app-store) keeps the App Store working on current Arch and is
+> what the ALG edition forks ([alg-plasma](https://github.com/Howarddj/alg-plasma),
+> [alg-gnome](https://github.com/Howarddj/alg-gnome), [alg-xfce](https://github.com/Howarddj/alg-xfce))
+> put on their ISOs. Upstream is [arch-linux-gui/explorer](https://github.com/arch-linux-gui/explorer)
+> (formerly alg-app-store). Changes:
+>
+> - AUR installs and updates run yay as your user with `--sudo pkexec`; before, `pkexec yay` ran as root, which yay/makepkg refuse
+> - Updating a single AUR package from the Updates tab goes through yay instead of `pacman -S` (which can't find it)
+> - AUR update check uses one batched RPC request and real version comparison (no more false "updates" for newer local or -git versions)
+> - Uninstall uses `pacman -Rns` instead of `-Rdd`, so removing a package can't break the ones that depend on it
+> - Commands are run with argument lists, not through `sh -c`
+> - The icon the .desktop file points to is now installed; version comes from CMakeLists.txt
+> - `packaging/PKGBUILD` builds an Arch package (`cd packaging && makepkg -si`), and CI builds it on current Arch
+
 A modern, native package manager for Arch Linux built with Qt6 and C++17. This is a complete rewrite of the original Wails-based application.
 
 ## Features
@@ -36,7 +50,7 @@ You can optionally also have either either yay or paru if you would like to work
 
 1. Clone the repository:
 ```bash
-git clone https://github.com/arch-linux-gui/alg-app-store.git
+git clone https://github.com/Howarddj/alg-app-store.git
 cd alg-app-store
 ```
 
