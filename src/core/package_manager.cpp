@@ -2,6 +2,7 @@
 #include "../utils/logger.h"
 #include <QStandardPaths>
 #include <QFile>
+#include <QSettings>
 
 PackageManager& PackageManager::instance() {
     static PackageManager instance;
@@ -31,40 +32,88 @@ PackageManager::~PackageManager() {
     }
 }
 
+namespace {
+const char* kAurHelperKey = "aurHelper";
+const char* kSettingsOrg = "Arch Linux GUI";
+const char* kSettingsApp = "alg-app-store";
+} // namespace
+
 void PackageManager::detectHelper() {
-    // Check for yay first
-    QString yayPath = QStandardPaths::findExecutable("yay");
-    if (!yayPath.isEmpty()) {
-        m_helper = Helper::Yay;
-        Logger::info("Using yay as package helper");
+    const auto helpers = availableAurHelpers();
+    if (helpers.isEmpty()) {
+        m_helper = Helper::Pacman;
+        Logger::info("No AUR helper found (yay or paru), using pacman only");
         return;
     }
     
-    // Check for paru - deprecate because paru doesn't allow running with pkexec
-    // QString paruPath = QStandardPaths::findExecutable("paru");
-    // if (!paruPath.isEmpty()) {
-    //     m_helper = Helper::Paru;
-    //     Logger::info("Using paru as package helper");
-    //     return;
-    // }
-    
-    // Default to pacman
-    m_helper = Helper::Pacman;
-    Logger::info("Using pacman as package helper");
+    // A saved choice wins if that helper is still installed; otherwise the first one found.
+    // When both are installed and nothing is saved, the GUI asks before AUR operations.
+    const Helper saved = savedAurHelper();
+    m_helper = helpers.contains(saved) ? saved : helpers.first();
+    Logger::info(QString("Using %1 for AUR packages").arg(getHelperName()));
 }
 
-QString PackageManager::getHelperName() const {
-    switch (m_helper) {
-        case Helper::Yay: return "yay";
-        case Helper::Pacman: return "pacman";
-        default: return "pacman";
+QList<PackageManager::Helper> PackageManager::availableAurHelpers() const {
+    QList<Helper> helpers;
+    if (!QStandardPaths::findExecutable("yay").isEmpty()) helpers << Helper::Yay;
+    if (!QStandardPaths::findExecutable("paru").isEmpty()) helpers << Helper::Paru;
+    return helpers;
+}
+
+PackageManager::Helper PackageManager::savedAurHelper() const {
+    QSettings settings(kSettingsOrg, kSettingsApp);
+    const QString name = settings.value(kAurHelperKey).toString();
+    if (name == "yay") return Helper::Yay;
+    if (name == "paru") return Helper::Paru;
+    return Helper::Pacman;
+}
+
+void PackageManager::setSavedAurHelper(Helper helper) {
+    QSettings settings(kSettingsOrg, kSettingsApp);
+    if (helper == Helper::Pacman) {
+        settings.remove(kAurHelperKey);   // "ask each time"
+    } else {
+        settings.setValue(kAurHelperKey, helperName(helper));
+        setAurHelper(helper);
     }
 }
 
-namespace {
-// Options that let yay run without a terminal. yay (and makepkg) must run as the
-// normal user; it calls pkexec itself only for the steps that need root.
-QStringList yayArgs(const QStringList& args) {
+void PackageManager::setAurHelper(Helper helper) {
+    if (helper != Helper::Pacman && availableAurHelpers().contains(helper)) {
+        m_helper = helper;
+        Logger::info(QString("Using %1 for AUR packages").arg(getHelperName()));
+    }
+}
+
+bool PackageManager::shouldAskForAurHelper() const {
+    const auto helpers = availableAurHelpers();
+    return helpers.size() > 1 && !helpers.contains(savedAurHelper());
+}
+
+QString PackageManager::helperName(Helper helper) {
+    switch (helper) {
+        case Helper::Yay: return "yay";
+        case Helper::Paru: return "paru";
+        case Helper::Pacman: return "pacman";
+    }
+    return "pacman";
+}
+
+QString PackageManager::getHelperName() const {
+    return helperName(m_helper);
+}
+
+// Options that let yay/paru run without a terminal. They (and makepkg) must run as
+// the normal user; they call pkexec themselves only for the steps that need root.
+QStringList PackageManager::aurHelperArgs(const QStringList& args) const {
+    if (m_helper == Helper::Paru) {
+        return args + QStringList{
+            "--noconfirm",
+            "--sudo", "pkexec",
+            "--skipreview",
+            "--removemake",
+        };
+    }
     return args + QStringList{
         "--noconfirm",
         "--sudo", "pkexec",
@@ -74,7 +123,6 @@ QStringList yayArgs(const QStringList& args) {
         "--removemake",
     };
 }
-} // namespace
 
 void PackageManager::installPackage(const QString& packageName, const QString& repository) {
     std::lock_guard<std::mutex> lock(m_mutex);
@@ -84,13 +132,13 @@ void PackageManager::installPackage(const QString& packageName, const QString& r
     
     const bool isAUR = repository.compare("aur", Qt::CaseInsensitive) == 0;
     if (isAUR) {
-        if (m_helper != Helper::Yay) {
-            emit operationError("Installing AUR packages needs yay. Install it with: sudo pacman -S yay");
-            emit operationCompleted(false, "yay is not installed");
+        if (m_helper == Helper::Pacman) {
+            emit operationError("Installing AUR packages needs yay or paru.");
+            emit operationCompleted(false, "No AUR helper installed");
             return;
         }
         // AUR: build as the normal user (makepkg refuses to run as root)
-        executeCommand("yay", yayArgs({"-S", "--aur", packageName}));
+        executeCommand(getHelperName(), aurHelperArgs({"-S", "--aur", packageName}));
     } else {
         // Official repos and chaotic-aur: pacman as root. --needed avoids reinstalling.
         executeCommand("pkexec", {"pacman", "-S", "--needed", "--noconfirm", packageName});
@@ -116,8 +164,8 @@ void PackageManager::updatePackage(const QString& packageName, const QString& re
     emit operationStarted(QString("Updating %1...").arg(packageName));
     
     const bool isAUR = repository.compare("aur", Qt::CaseInsensitive) == 0;
-    if (isAUR && m_helper == Helper::Yay) {
-        executeCommand("yay", yayArgs({"-S", "--aur", packageName}));
+    if (isAUR && m_helper != Helper::Pacman) {
+        executeCommand(getHelperName(), aurHelperArgs({"-S", "--aur", packageName}));
     } else {
         executeCommand("pkexec", {"pacman", "-S", "--noconfirm", packageName});
     }
@@ -129,9 +177,9 @@ void PackageManager::updateAllPackages() {
     Logger::info("Updating all packages");
     emit operationStarted("Updating all packages...");
     
-    if (m_helper == Helper::Yay) {
-        // Repo packages and AUR packages in one go; yay asks pkexec for root itself
-        executeCommand("yay", yayArgs({"-Syu"}));
+    if (m_helper != Helper::Pacman) {
+        // Repo packages and AUR packages in one go; the helper asks pkexec for root itself
+        executeCommand(getHelperName(), aurHelperArgs({"-Syu"}));
     } else {
         executeCommand("pkexec", {"pacman", "-Syu", "--noconfirm"});
     }

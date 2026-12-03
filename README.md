@@ -6,8 +6,9 @@
 > put on their ISOs. Upstream is [arch-linux-gui/explorer](https://github.com/arch-linux-gui/explorer)
 > (formerly alg-app-store). Changes:
 >
-> - AUR installs and updates run yay as your user with `--sudo pkexec`; before, `pkexec yay` ran as root, which yay/makepkg refuse
-> - Updating a single AUR package from the Updates tab goes through yay instead of `pacman -S` (which can't find it)
+> - AUR installs and updates run yay or paru as your user with `--sudo pkexec`; before, `pkexec yay` ran as root, which yay/makepkg refuse
+> - paru is supported again: with both yay and paru installed, the App Store asks which to use (and can remember it; Settings → AUR Helper)
+> - Updating a single AUR package from the Updates tab goes through the AUR helper instead of `pacman -S` (which can't find it)
 > - AUR update check uses one batched RPC request and real version comparison (no more false "updates" for newer local or -git versions)
 > - Uninstall uses `pacman -Rns` instead of `-Rdd`, so removing a package can't break the ones that depend on it
 > - Commands are run with argument lists, not through `sh -c`

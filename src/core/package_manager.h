@@ -4,6 +4,7 @@
 #include <QObject>
 #include <QString>
 #include <QProcess>
+#include <QList>
 #include <memory>
 #include <mutex>
 
@@ -44,6 +45,17 @@ public:
     Helper getHelper() const { return m_helper; }
     QString getHelperName() const;
     
+    // AUR helpers (yay, paru) found on this system, in a fixed order (yay first)
+    QList<Helper> availableAurHelpers() const;
+    // The helper the user chose to always use, or Pacman when they want to be asked
+    Helper savedAurHelper() const;
+    void setSavedAurHelper(Helper helper);
+    // Use this helper for the next operations (does not save it)
+    void setAurHelper(Helper helper);
+    // True when more than one AUR helper is installed and the user chose to be asked
+    bool shouldAskForAurHelper() const;
+    static QString helperName(Helper helper);
+    
 signals:
     void operationStarted(const QString& message);
     void operationOutput(const QString& output);
@@ -54,6 +66,7 @@ private:
     PackageManager();
     
     void detectHelper();
+    QStringList aurHelperArgs(const QStringList& args) const;
     void executeCommand(const QString& command, const QStringList& args);
     
     Helper m_helper = Helper::Pacman;

@@ -2,6 +2,7 @@
 #include "../core/alpm_wrapper.h"
 #include "../core/aur_helper.h"
 #include "../core/package_manager.h"
+#include "aur_helper_dialog.h"
 #include "../utils/logger.h"
 #include <QHBoxLayout>
 #include <QGroupBox>
@@ -9,6 +10,7 @@
 #include <QTextCursor>
 #include <QtConcurrent>
 #include <QStyle>
+#include <algorithm>
 
 class UpdateItem : public QWidget {
     Q_OBJECT
@@ -313,6 +315,11 @@ void UpdatesWidget::onUpdateAll() {
         QMessageBox::Yes | QMessageBox::No);
     
     if (reply == QMessageBox::Yes) {
+        const bool hasAurUpdates = std::any_of(m_updates.begin(), m_updates.end(),
+            [](const UpdateInfo& u) { return u.repository.compare("aur", Qt::CaseInsensitive) == 0; });
+        if (hasAurUpdates && !chooseAurHelper(this)) {
+            return;
+        }
         PackageManager::instance().updateAllPackages();
     }
 }
@@ -329,6 +336,9 @@ void UpdatesWidget::onUpdateSingle(const QString& packageName) {
                 repository = update.repository;
                 break;
             }
+        }
+        if (repository.compare("aur", Qt::CaseInsensitive) == 0 && !chooseAurHelper(this)) {
+            return;
         }
         PackageManager::instance().updatePackage(packageName, repository);
     }

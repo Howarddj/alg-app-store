@@ -1,6 +1,7 @@
 #include "package_details_dialog.h"
 #include "../core/alpm_wrapper.h"
 #include "../core/package_manager.h"
+#include "aur_helper_dialog.h"
 #include "../utils/logger.h"
 #include <QVBoxLayout>
 #include <QHBoxLayout>
@@ -391,6 +392,9 @@ void PackageDetailsDialog::onInstall() {
         QMessageBox::Yes | QMessageBox::No);
     
     if (reply == QMessageBox::Yes) {
+        if (m_info.repository.compare("aur", Qt::CaseInsensitive) == 0 && !chooseAurHelper(this)) {
+            return;
+        }
         Logger::info(QString("Installing package: %1").arg(m_info.name));
         
         // Disable buttons during operation
@@ -406,7 +410,7 @@ void PackageDetailsDialog::onInstall() {
 void PackageDetailsDialog::onUninstall() {
     auto reply = QMessageBox::question(this, "Uninstall Package",
         QString("Are you sure you want to uninstall %1?\n\n"
-                "This will remove the package and skip dependency checks.")
+                "This also removes its dependencies that nothing else needs.")
         .arg(m_info.name),
         QMessageBox::Yes | QMessageBox::No);
     

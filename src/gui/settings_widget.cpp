@@ -1,4 +1,5 @@
 #include "settings_widget.h"
+#include "../core/package_manager.h"
 #include "../utils/logger.h"
 #include "../core/alpm_wrapper.h"
 #include "../core/package_manager.h"
@@ -58,6 +59,10 @@ void SettingsWidget::setupUi() {
     // Chaotic-AUR Setup
     createChaoticAurSettings();
     mainLayout->addWidget(m_chaoticAurGroup);
+    
+    // AUR helper (yay / paru)
+    createAurHelperSettings();
+    mainLayout->addWidget(m_aurHelperGroup);
     
     // Maintenance Settings
     createMaintenanceSettings();
@@ -223,6 +228,58 @@ void SettingsWidget::createChaoticAurSettings() {
 	  chaoticLayout->addWidget(removeInfoLabel);
     
     m_chaoticAurGroup->setLayout(chaoticLayout);
+}
+
+void SettingsWidget::createAurHelperSettings() {
+    m_aurHelperGroup = new QGroupBox("AUR Helper", this);
+    auto* layout = new QVBoxLayout(m_aurHelperGroup);
+    
+    auto& pm = PackageManager::instance();
+    const auto helpers = pm.availableAurHelpers();
+    
+    auto* descLabel = new QLabel(this);
+    descLabel->setWordWrap(true);
+    descLabel->setProperty("class", "settings-description");
+    layout->addWidget(descLabel);
+    
+    if (helpers.isEmpty()) {
+        descLabel->setText(
+            "Neither yay nor paru is installed, so AUR packages can't be installed. "
+            "Install one of them (for example from Chaotic-AUR) and restart the App Store.");
+        return;
+    }
+    
+    auto* row = new QHBoxLayout();
+    auto* rowLabel = new QLabel("Use for AUR packages:", this);
+    rowLabel->setProperty("class", "settings-section-label");
+    row->addWidget(rowLabel);
+    row->addStretch();
+    
+    m_aurHelperCombo = new QComboBox(this);
+    m_aurHelperCombo->setMinimumWidth(150);
+    for (auto helper : helpers) {
+        m_aurHelperCombo->addItem(PackageManager::helperName(helper), static_cast<int>(helper));
+    }
+    
+    if (helpers.size() > 1) {
+        descLabel->setText("Both yay and paru are installed. Choose which one installs and "
+                           "updates AUR packages, or have the App Store ask each time.");
+        m_aurHelperCombo->addItem("Ask each time", static_cast<int>(PackageManager::Helper::Pacman));
+        const int saved = static_cast<int>(pm.savedAurHelper());
+        m_aurHelperCombo->setCurrentIndex(m_aurHelperCombo->findData(saved));
+    } else {
+        descLabel->setText(QString("%1 is installed and is used for AUR packages.")
+                               .arg(PackageManager::helperName(helpers.first())));
+        m_aurHelperCombo->setEnabled(false);
+    }
+    
+    connect(m_aurHelperCombo, &QComboBox::currentIndexChanged, this, [this](int index) {
+        if (index < 0) return;
+        const auto helper = static_cast<PackageManager::Helper>(m_aurHelperCombo->itemData(index).toInt());
+        PackageManager::instance().setSavedAurHelper(helper);
+    });
+    row->addWidget(m_aurHelperCombo);
+    layout->addLayout(row);
 }
 
 void SettingsWidget::createMaintenanceSettings() {

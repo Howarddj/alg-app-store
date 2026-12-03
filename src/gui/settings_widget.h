@@ -7,6 +7,7 @@
 #include <QPushButton>
 #include <QGroupBox>
 #include <QVBoxLayout>
+#include <QComboBox>
 
 /**
  * @brief Widget for application and repository settings.
@@ -34,6 +35,7 @@ private:
     void createRepositorySettings();
     void createChaoticAurSettings();
     void createMaintenanceSettings();
+    void createAurHelperSettings();
     bool isMultilibEnabledInPacmanConf() const;
     bool isChaoticAurEnabledInPacmanConf() const;
     bool enableMultilibInPacmanConf();
@@ -55,6 +57,9 @@ private:
     QPushButton* m_removeChaoticButton = nullptr;
     
     // Maintenance settings (Qt parent-child managed)
+    QGroupBox* m_aurHelperGroup = nullptr;
+    QComboBox* m_aurHelperCombo = nullptr;
+    
     QGroupBox* m_maintenanceGroup = nullptr;
     QPushButton* m_removeLockButton = nullptr;
     QPushButton* m_syncReposButton = nullptr;

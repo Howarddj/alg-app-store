@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(alg-app-store VERSION 0.3.0 LANGUAGES CXX)
+project(alg-app-store VERSION 0.3.1 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -45,6 +45,7 @@ set(SOURCES
     src/gui/settings_widget.cpp
     src/gui/package_card.cpp
     src/gui/package_details_dialog.cpp
+    src/gui/aur_helper_dialog.cpp
 )
 
 # Header files
@@ -66,6 +67,7 @@ set(HEADERS
     src/gui/settings_widget.h
     src/gui/package_card.h
     src/gui/package_details_dialog.h
+    src/gui/aur_helper_dialog.h
 )
 
 # Create executable
